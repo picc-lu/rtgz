@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>西塱站 · 实时到站监控</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --line-color: #f3d03e;
+            --line-text-color: #000000;
+
+            --red: #d32f2f;
+            --amber: #e8a300;
+            --grey: #9e9e9e;
+            --express-green: #00a651;
+        }
+
+        body {
+            font-family: "SimHei", "黑体", "Heiti SC", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif !important;
+            background: #ffffff;
+            color: #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 28px 16px 40px;
+        }
+
+        /* ---------- 顶部站名栏 ---------- */
+        .station-bar {
+            background: var(--line-color);
+            color: var(--line-text-color);
+            text-align: center;
+            font-size: 22px;
+            letter-spacing: 10px;
+            text-indent: 10px;
+            padding: 10px 40px;
+            border-radius: 10px;
+            margin-bottom: 26px;
+            font-weight: normal;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        /* ---------- 卡片容器 ---------- */
+        .cards-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 22px;
+            width: 100%;
+            max-width: 1100px;
+        }
+
+        /* ---------- 每张独立卡片 ---------- */
+        .group-card {
+            flex: 0 0 auto;
+            width: 440px;
+            border: 4px solid var(--line-color);
+            border-radius: 12px;
+            background: #fff;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: border-color 0.3s;
+        }
+
+        /* ============ 1. 顶部：本趟列车下一站 ============ */
+        .top-next-station {
+            padding: 14px 24px;
+            background: var(--line-color);
+            color: var(--line-text-color);
+            border-bottom: 3px solid var(--line-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+        }
+
+        .top-next-label {
+            font-size: 20px;
+            font-weight: normal;
+        }
+
+        .top-next-name {
+            font-size: 36px;
+            font-weight: normal;
+            letter-spacing: 1px;
+        }
+
+        /* ============ 2. 主区域：本趟列车 ============ */
+        .main-panel {
+            padding: 5px 14px 16px;
+            text-align: center;
+            border-bottom: 3px solid var(--line-color);
+            background: #fff;
+            transition: border-color 0.3s;
+        }
+
+        .main-label {
+            font-size: 37px;
+            letter-spacing: 5px;
+            text-indent: 5px;
+            color: #000;
+            margin-bottom: 10px;
+        }
+
+        .main-dest {
+            font-size: 60px;
+            font-weight: normal;
+            line-height: 1.12;
+            letter-spacing: 4px;
+            margin-bottom: 10px;
+            white-space: nowrap;
+        }
+
+        .main-value {
+            font-size: 54px;
+            font-weight: normal;
+            line-height: 1.15;
+            letter-spacing: 2px;
+            color: #000;
+            margin-top: 4px;
+        }
+
+        /* 将单位设置为继承父级字号，即 54px，与站名一样大 */
+        .main-value .unit {
+            font-size: inherit;
+            margin-left: 4px;
+        }
+
+        /* ============ 3. 次区域：下一趟 / 第三趟 ============ */
+        .sub-panel {
+            padding: 12px 24px;
+            border-bottom: 2px solid var(--line-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            transition: border-color 0.3s;
+        }
+
+        .sub-panel:last-child {
+            border-bottom: none;
+        }
+
+        .sub-left {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        .sub-label {
+            font-size: 17px;
+            letter-spacing: 3px;
+            color: #000;
+            margin-bottom: 4px;
+        }
+
+        .sub-dest {
+            font-size: 32px;
+            font-weight: normal;
+            line-height: 1.15;
+            letter-spacing: 2px;
+            margin-bottom: 2px;
+            white-space: nowrap;
+        }
+
+        .sub-value {
+            font-size: 32px; /* 由 30px 改为 32px，与站名一致 */
+            font-weight: normal;
+            line-height: 1.2;
+            color: #000;
+        }
+
+        /* 将单位设置为继承父级字号，即 32px，与站名一样大 */
+        .sub-value .unit {
+            font-size: inherit;
+            margin-left: 2px;
+        }
+
+        .sub-right {
+            display: flex;
+            justify-content: flex-end;
+            align-items: flex-end;
+            padding-bottom: 4px;
+        }
+
+        .sub-next {
+            font-size: 20px;
+            font-weight: normal;
+            color: #555;
+            white-space: nowrap;
+        }
+
+        /* ---------- 快车标签 ---------- */
+        .dest-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+
+        .main-dest .express-badge {
+            position: absolute;
+            left: 100%;
+            top: 50%;
+            transform: translateY(-50%);
+            margin-left: 10px;
+            background: var(--express-green);
+            color: #fff;
+            font-size: 18px;
+            font-weight: normal;
+            padding: 2px 6px;
+            border-radius: 4px;
+            white-space: nowrap;
+            letter-spacing: 1px;
+        }
+
+        .sub-dest .express-badge {
+            position: absolute;
+            left: 100%;
+            top: 50%;
+            transform: translateY(-50%);
+            margin-left: 8px;
+            background: var(--express-green);
+            color: #fff;
+            font-size: 14px;
+            font-weight: normal;
+            padding: 1px 5px;
+            border-radius: 4px;
+            white-space: nowrap;
+            letter-spacing: 1px;
+        }
+
+        /* ---------- 状态色 ---------- */
+        .state-approaching { color: var(--amber); }
+        .state-arrived { color: var(--red); animation: blink 1s infinite; }
+        .state-gone { color: var(--grey); }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50%      { opacity: .35; }
+        }
+
+        /* ---------- 底部信息栏 ---------- */
+        .footer {
+            display: flex;
+            justify-content: center;
+            align-items: baseline;
+            gap: 22px;
+            margin-top: 30px;
+            padding: 6px 20px;
+        }
+
+        .footer-date {
+            font-size: 20px;
+            color: #333;
+            letter-spacing: 1px;
+        }
+
+        .footer-clock {
+            font-size: 40px;
+            font-weight: normal;
+            line-height: 1;
+            letter-spacing: 2px;
+            color: #000;
+        }
+
+        /* ---------- 占位文本 ---------- */
+        .empty-tip {
+            text-align: center;
+            color: var(--grey);
+            font-size: 22px;
+            padding: 40px 20px;
+            width: 100%;
+        }
+
+        /* ---------- 小屏适配 ---------- */
+        @media (max-width: 900px) {
+            .group-card { width: 380px; }
+            .top-next-name { font-size: 30px; }
+            .main-dest { font-size: 60px; }
+            .main-value { font-size: 46px; }
+            .sub-dest { font-size: 28px; }
+            .sub-value { font-size: 28px; }
+            .sub-next { font-size: 18px; }
+        }
+
+        @media (max-width: 480px) {
+            .station-bar { font-size: 18px; letter-spacing: 6px; text-indent: 6px; padding: 8px 24px; }
+            .group-card { width: 100%; }
+            .top-next-label { font-size: 17px; }
+            .top-next-name { font-size: 26px; }
+            .main-dest { font-size: 60px; }
+            .main-value { font-size: 42px; }
+            .sub-dest { font-size: 26px; }
+            .sub-value { font-size: 26px; }
+            .footer-clock { font-size: 32px; }
+            .footer-date { font-size: 17px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- 顶部站名 -->
+<div class="station-bar" id="station-bar">番禺广场站</div>
+
+<!-- 独立卡片容器 -->
+<div class="cards-container" id="cards-container">
+    <!-- 动态生成 -->
+</div>
+
+<!-- 底部日期和时间 -->
+<div class="footer">
+    <div class="footer-date" id="today">----年--月--日</div>
+    <div class="footer-clock" id="clock">--:--</div>
+</div>
+
+<script>
+    /* ============ 线路颜色配置 ============ */
+    const HARDCODED_COLORS = {
+        "APM": "#00b5e6", "1号线": "#f3d03e", "2号线": "#00629b", "3号线": "#eca154",
+        "3号线北": "#eca154", "4号线": "#00843d", "5号线": "#c5003e", "6号线": "#80225f",
+        "7号线": "#87d300", "8号线": "#008193", "9号线": "#5ec998", "10号线": "#7389b2",
+        "11号线": "#ffb00a", "12号线": "#435428", "12号线西": "#435428", "12号线东": "#435428",
+        "13号线": "#8e8c13", "14号线": "#792720", "14号线支线": "#792720", "14号线(知识城)": "#792720",
+        "18号线": "#0050b4", "21号线": "#201747", "22号线": "#cf5125", "广佛线": "#c4d600",
+        "佛山2号线": "#ea2628", "佛山3号线": "#002f87", "海珠有轨1号线": "#6bb23c",
+        "黄埔有轨1号线": "#ad2c26", "黄埔有轨2号线": "#d9017a", "南海有轨1号线": "#60b4e3",
+        "TNH1": "#60b4e3",
+    };
+
+    const CURRENT_LINE = "18号线";
+    const lineColor = HARDCODED_COLORS[CURRENT_LINE] || "#0d5cc4";
+
+    function getContrastYIQ(hexcolor){
+        hexcolor = hexcolor.replace("#", "");
+        if(hexcolor.length === 3) hexcolor = hexcolor.split('').map(c => c+c).join('');
+        const r = parseInt(hexcolor.substr(0,2),16);
+        const g = parseInt(hexcolor.substr(2,2),16);
+        const b = parseInt(hexcolor.substr(4,2),16);
+        const yiq = ((r*299)+(g*587)+(b*114))/1000;
+        return (yiq >= 128) ? '#000000' : '#ffffff';
+    }
+    const lineTextColor = getContrastYIQ(lineColor);
+
+    document.documentElement.style.setProperty('--line-color', lineColor);
+    document.documentElement.style.setProperty('--line-text-color', lineTextColor);
+
+
+    /* ============ 核心逻辑 ============ */
+    let trainData = [];
+
+    function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+    function getCurrentSeconds() {
+        const n = new Date();
+        return n.getHours() * 3600 + n.getMinutes() * 60 + n.getSeconds();
+    }
+
+    function statusOf(train, secs) {
+        if (!train) return { html: '--', cls: '' };
+        const diff = train.openDoorTime - secs;
+
+        if (secs >= train.openDoorTime && secs <= train.closeDoorTime) {
+            return { html: '列车到达', cls: 'state-arrived' };
+        }
+        if (diff > 0 && diff <= 30) {
+            return { html: '列车进站', cls: 'state-approaching' };
+        }
+        if (diff > 30) {
+            const m = Math.round(diff / 60);
+            return { html: m + '<span class="unit">分钟</span>', cls: '' };
+        }
+        return { html: '已发车', cls: 'state-gone' };
+    }
+
+    function renderDest(dest, isExpress) {
+        let html = `<div class="dest-wrapper">`;
+        html += `<span>${dest || '--'}</span>`;
+        if (isExpress) html += `<span class="express-badge">快车</span>`;
+        html += `</div>`;
+        return html;
+    }
+
+    function renderGroupCard(trains, secs) {
+        const first  = trains[0] || null;
+        const second = trains[1] || null;
+        const third  = trains[2] || null;
+
+        let cardHtml = `<div class="group-card">`;
+
+        // 1. 顶部：本趟列车下一站 (站名居右)
+        const firstNext = (first && first.nextStation) ? first.nextStation : '--';
+        cardHtml += `
+            <div class="top-next-station">
+                <span class="top-next-label">下一站</span>
+                <span class="top-next-name">${firstNext}</span>
+            </div>
+        `;
+
+        // 2. 主区域：本趟
+        cardHtml += `<div class="main-panel">`;
+        cardHtml += `<div class="main-label">本趟列车开往</div>`;
+        if (first) {
+            cardHtml += `<div class="main-dest">${renderDest(first.direction, first.isExpress)}</div>`;
+            const s = statusOf(first, secs);
+            cardHtml += `<div class="main-value ${s.cls}">${s.html}</div>`;
+        } else {
+            cardHtml += `<div class="main-dest">暂无列车</div>`;
+            cardHtml += `<div class="main-value">--</div>`;
+        }
+        cardHtml += `</div>`;
+
+        // 3. 下一趟 (左右分栏，右侧居右)
+        cardHtml += `<div class="sub-panel">`;
+        cardHtml += `<div class="sub-left">`;
+        cardHtml += `<div class="sub-label">下一趟开往</div>`;
+        if (second) {
+            cardHtml += `<div class="sub-dest">${renderDest(second.direction, second.isExpress)}</div>`;
+            const s = statusOf(second, secs);
+            cardHtml += `<div class="sub-value ${s.cls}">${s.html}</div>`;
+        } else {
+            cardHtml += `<div class="sub-dest">--</div>`;
+            cardHtml += `<div class="sub-value">--</div>`;
+        }
+        cardHtml += `</div>`;
+        cardHtml += `<div class="sub-right">`;
+        cardHtml += `<div class="sub-next">下一站 ${second && second.nextStation ? second.nextStation : '--'}</div>`;
+        cardHtml += `</div>`;
+        cardHtml += `</div>`; // end sub-panel
+
+        // 4. 第三趟 (左右分栏，右侧居右)
+        cardHtml += `<div class="sub-panel">`;
+        cardHtml += `<div class="sub-left">`;
+        cardHtml += `<div class="sub-label">第三趟开往</div>`;
+        if (third) {
+            cardHtml += `<div class="sub-dest">${renderDest(third.direction, third.isExpress)}</div>`;
+            const s = statusOf(third, secs);
+            cardHtml += `<div class="sub-value ${s.cls}">${s.html}</div>`;
+        } else {
+            cardHtml += `<div class="sub-dest">--</div>`;
+            cardHtml += `<div class="sub-value">--</div>`;
+        }
+        cardHtml += `</div>`;
+        cardHtml += `<div class="sub-right">`;
+        cardHtml += `<div class="sub-next">下一站 ${third && third.nextStation ? third.nextStation : '--'}</div>`;
+        cardHtml += `</div>`;
+        cardHtml += `</div>`; // end sub-panel
+
+        cardHtml += `</div>`; // end group-card
+        return cardHtml;
+    }
+
+    function updateUI() {
+        const now = new Date();
+        document.getElementById('clock').textContent =
+            pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+        document.getElementById('today').textContent =
+            now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日';
+
+        const secs = getCurrentSeconds();
+        const container = document.getElementById('cards-container');
+
+        const groups = {};
+        trainData.forEach(t => {
+            if (!t || !t.finalDes) return;
+            if (!groups[t.finalDes]) groups[t.finalDes] = [];
+            groups[t.finalDes].push(t);
+        });
+
+        const groupKeys = Object.keys(groups);
+        if (groupKeys.length === 0) {
+            container.innerHTML = `<div class="empty-tip">暂无列车数据</div>`;
+            return;
+        }
+
+        let html = '';
+        groupKeys.forEach(key => {
+            const active = groups[key]
+                .filter(t => t.closeDoorTime >= secs)
+                .sort((a, b) => a.openDoorTime - b.openDoorTime)
+                .slice(0, 3);
+            html += renderGroupCard(active, secs);
+        });
+
+        container.innerHTML = html;
+    }
+
+    function fetchData() {
+        return fetch('data/18_番禺广场.json', { cache: 'no-store' })
+            .then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(data => {
+                if (Array.isArray(data) && data.length) trainData = data;
+            })
+            .catch(err => {
+                console.warn('读取数据文件失败，使用本地模拟数据：', err);
+                const secs = getCurrentSeconds();
+                const hasActive = trainData.some(t => t && t.closeDoorTime >= secs);
+                if (!hasActive) trainData = buildFallback();
+            });
+    }
+
+    function buildFallback() {
+        const now = getCurrentSeconds();
+        const list = [];
+
+        for (let i = 0; i < 4; i++) {
+            const open = now + 95 + i * 240;
+            list.push({
+                finalDes: '广州东站',
+                direction: '广州东站',
+                nextStation: '坑口',
+                isExpress: i === 1,
+                openDoorTime: open,
+                closeDoorTime: open + 60,
+                toNextStationTime: open + 389
+            });
+        }
+
+        for (let i = 0; i < 4; i++) {
+            const open = now + 130 + i * 300;
+            list.push({
+                finalDes: '西塱',
+                direction: '西塱',
+                nextStation: '坑口',
+                isExpress: i === 1,
+                openDoorTime: open,
+                closeDoorTime: open + 295,
+                toNextStationTime: open + 1055
+            });
+        }
+        return list;
+    }
+
+    fetchData().then(() => {
+        updateUI();
+        setInterval(updateUI, 1000);
+    });
+
+    setInterval(updateUI, 1000);
+</script>
+
+</body>
+</html>
