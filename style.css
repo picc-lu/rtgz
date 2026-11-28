@@ -19,6 +19,7 @@ body {
     align-items: center;
     min-height: 100vh;
     padding: 28px 16px 40px;
+    overflow-x: hidden;
 }
 
 /* ---------- 上传按钮（仅图标，无提示文字） ---------- */
@@ -60,7 +61,6 @@ body {
     text-indent: 10px;
     padding: 10px 40px;
     border-radius: 10px;
-    margin-bottom: 26px;
     font-weight: normal;
     transition: background-color 0.3s, color 0.3s;
 }
@@ -330,7 +330,6 @@ body {
     flex-wrap: wrap;
     margin-bottom: 20px;
     padding: 12px 20px;
-    border: 2px solid var(--line-color);
     border-radius: 10px;
     background: #fff;
     width: 100%;
@@ -425,4 +424,79 @@ body {
         padding: 0 16px;
         font-size: 14px;
     }
+}
+
+#top-bar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    width: 100vw;
+    box-sizing: border-box;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    padding: 12px 16px 10px;
+
+    /* 使用 flex 纵向布局，统一控制子元素间距 */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+/* 限制内部元素最大宽度，防止大屏拉得太长 */
+#top-bar #station-bar {
+    width: 100%;
+    max-width: 1100px;
+    margin: 0;
+}
+
+/* 覆盖原有 search-bar 的 margin 和 padding，让它融入 banner */
+#top-bar .search-bar {
+    margin-bottom: 0;
+    padding: 0;
+    background: transparent;
+    max-width: 1100px;
+}
+
+/* ============ 导航按钮栏 ============ */
+#nav-bar {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+    max-width: 1100px;
+}
+
+#nav-bar:empty {
+    display: none;
+}
+
+#nav-bar .nav-btn {
+    border: 1px solid var(--line-color, #ccc);
+    background: var(--line-color, #eee);
+    color: var(--line-text-color, #000);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    line-height: 1.2;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    transition: transform 0.15s, box-shadow 0.15s;
+    white-space: nowrap;
+    max-width: 45vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: inherit;
+}
+
+#nav-bar .nav-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+}
+
+#nav-bar .nav-btn:active {
+    transform: translateY(0);
 }
