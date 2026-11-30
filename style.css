@@ -1,15 +1,12 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
-
 :root {
     --line-color: #f3d03e;
     --line-text-color: #000000;
-
     --red: #d32f2f;
     --amber: #e8a300;
     --grey: #9e9e9e;
     --express-green: #00a651;
 }
-
 body {
     font-family: "SimHei", "黑体", "Heiti SC", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif !important;
     background: #ffffff;
@@ -21,7 +18,6 @@ body {
     padding: 28px 16px 40px;
     overflow-x: hidden;
 }
-
 /* ---------- 上传按钮（仅图标，无提示文字） ---------- */
 .upload-view {
     flex: 1;
@@ -30,7 +26,6 @@ body {
     justify-content: center;
     width: 100%;
 }
-
 .upload-btn {
     display: inline-flex;
     align-items: center;
@@ -45,12 +40,10 @@ body {
     user-select: none;
     transition: background-color 0.2s, border-color 0.3s, color 0.3s;
 }
-
 .upload-btn:hover { background: #fafafa; }
 .upload-btn:active { background: #f0f0f0; }
 .upload-btn svg { width: 44px; height: 44px; }
 .upload-btn input { display: none; }
-
 /* ---------- 顶部站名栏 ---------- */
 .station-bar {
     background: var(--line-color);
@@ -64,7 +57,6 @@ body {
     font-weight: normal;
     transition: background-color 0.3s, color 0.3s;
 }
-
 /* ---------- 卡片容器 ---------- */
 .cards-container {
     display: flex;
@@ -74,7 +66,6 @@ body {
     width: 100%;
     max-width: 1100px;
 }
-
 /* ---------- 每张独立卡片 ---------- */
 .group-card {
     flex: 0 0 auto;
@@ -87,7 +78,6 @@ body {
     flex-direction: column;
     transition: border-color 0.3s;
 }
-
 /* ============ 1. 顶部：本趟列车下一站 ============ */
 .top-next-station {
     padding: 14px 24px;
@@ -99,18 +89,24 @@ body {
     justify-content: space-between;
     transition: background-color 0.3s, color 0.3s, border-color 0.3s;
 }
-
 .top-next-label {
     font-size: 20px;
     font-weight: normal;
 }
-
 .top-next-name {
     font-size: 36px;
     font-weight: normal;
     letter-spacing: 1px;
 }
-
+.time-sec {
+    color: #999999;
+    font-size: 0.55em;
+    margin-left: 0;
+    letter-spacing: 0;
+}
+.sub-value .time-sec {
+    font-size: 0.7em;
+}
 /* ============ 2. 主区域：本趟列车 ============ */
 .main-panel {
     padding: 5px 14px 16px;
@@ -118,8 +114,45 @@ body {
     border-bottom: 3px solid var(--line-color);
     background: #fff;
     transition: border-color 0.3s;
+    position: relative;
+}
+.countdown-wrap {
+    position: relative;
+    width: 54px;
+    height: 54px;
+    flex-shrink: 0;
 }
 
+.countdown-svg {
+    width: 100%;
+    height: 100%;
+}
+
+.circle-bg {
+    fill: none;
+    stroke: #eee;
+    stroke-width: 4;
+}
+
+.circle-bar {
+    fill: none;
+    stroke: var(--red);
+    stroke-width: 4;
+    stroke-linecap: round;
+    transition: stroke-dasharray 1s linear;
+}
+
+.circle-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--red);
+    pointer-events: none;
+}
 .main-label {
     font-size: 37px;
     letter-spacing: 5px;
@@ -127,7 +160,6 @@ body {
     color: #000;
     margin-bottom: 10px;
 }
-
 .main-dest {
     font-size: 60px;
     font-weight: normal;
@@ -136,7 +168,18 @@ body {
     margin-bottom: 10px;
     white-space: nowrap;
 }
-
+/* ---------- 圆盘倒计时 ---------- */
+.main-value-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px; /* 文字和圆盘的间距 */
+    margin-top: 4px;
+}
+/* 覆盖原有的 .main-value 边距，让 flex 统一控制 */
+.main-value-wrap .main-value {
+    margin-top: 0;
+}
 .main-value {
     font-size: 54px;
     font-weight: normal;
@@ -145,13 +188,50 @@ body {
     color: #000;
     margin-top: 4px;
 }
-
 /* 将单位设置为继承父级字号，即 54px，与站名一样大 */
 .main-value .unit {
     font-size: inherit;
     margin-left: 4px;
 }
+.main-value.text-center {
+    display: inline-block;
+    position: relative;
+    /* 保持原有的 margin 和字号 */
+}
+/* --- 进站状态旁的秒数 --- */
+.main-value.text-center .side-sub {
+    position: absolute;
+    left: 100%;
+    bottom: 0.1em; /* 贴近底部对齐 */
+    margin-left: 10px;
+    /*font-size: 0.45em; !* 相对父级字号 *!*/
+    letter-spacing: 0;
+    white-space: nowrap;
+}
+.main-value.text-center .countdown-wrap {
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    margin-left: 14px;
 
+    width: 54px;
+    height: 54px;
+    flex-shrink: 0;
+}
+/* --- 次面板的相应处理 --- */
+.sub-value.text-center {
+    display: inline-block;
+    position: relative;
+}
+.sub-value.text-center .side-sub {
+    position: absolute;
+    left: 100%;
+    bottom: 0.1em;
+    margin-left: 8px;
+    font-size: 0.5em;
+    letter-spacing: 0;
+}
 /* ============ 3. 次区域：下一趟 / 第三趟 ============ */
 .sub-panel {
     padding: 12px 24px;
@@ -161,24 +241,20 @@ body {
     align-items: flex-end;
     transition: border-color 0.3s;
 }
-
 .sub-panel:last-child {
     border-bottom: none;
 }
-
 .sub-left {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
 }
-
 .sub-label {
     font-size: 17px;
     letter-spacing: 3px;
     color: #000;
     margin-bottom: 4px;
 }
-
 .sub-dest {
     font-size: 32px;
     font-weight: normal;
@@ -187,40 +263,34 @@ body {
     margin-bottom: 2px;
     white-space: nowrap;
 }
-
 .sub-value {
     font-size: 32px; /* 与站名一致 */
     font-weight: normal;
     line-height: 1.2;
     color: #000;
 }
-
 /* 将单位设置为继承父级字号，即 32px，与站名一样大 */
 .sub-value .unit {
     font-size: inherit;
     margin-left: 2px;
 }
-
 .sub-right {
     display: flex;
     justify-content: flex-end;
     align-items: flex-end;
     padding-bottom: 4px;
 }
-
 .sub-next {
     font-size: 20px;
     font-weight: normal;
     color: #555;
     white-space: nowrap;
 }
-
 /* ---------- 快车标签 ---------- */
 .dest-wrapper {
     position: relative;
     display: inline-block;
 }
-
 .main-dest .express-badge {
     position: absolute;
     left: 100%;
@@ -236,7 +306,6 @@ body {
     white-space: nowrap;
     letter-spacing: 1px;
 }
-
 .sub-dest .express-badge {
     position: absolute;
     left: 100%;
@@ -252,17 +321,20 @@ body {
     white-space: nowrap;
     letter-spacing: 1px;
 }
-
 /* ---------- 状态色 ---------- */
 .state-approaching { color: var(--amber); }
-.state-arrived { color: var(--red); animation: blink 1s infinite; }
+.state-arrived { color: var(--red); }
 .state-gone { color: var(--grey); }
+
+.anim-text-blink {
+    animation: blink 1s infinite;
+    display: inline-block; /* 确保动画生效 */
+}
 
 @keyframes blink {
     0%, 100% { opacity: 1; }
-    50%      { opacity: .35; }
+    50% { opacity: .35; }
 }
-
 /* ---------- 底部信息栏 ---------- */
 .footer {
     display: flex;
@@ -272,13 +344,11 @@ body {
     margin-top: 30px;
     padding: 6px 20px;
 }
-
 .footer-date {
     font-size: 20px;
     color: #333;
     letter-spacing: 1px;
 }
-
 .footer-clock {
     font-size: 40px;
     font-weight: normal;
@@ -286,7 +356,6 @@ body {
     letter-spacing: 2px;
     color: #000;
 }
-
 /* ---------- 占位文本 ---------- */
 .empty-tip {
     text-align: center;
@@ -295,7 +364,6 @@ body {
     padding: 40px 20px;
     width: 100%;
 }
-
 /* ---------- 小屏适配 ---------- */
 @media (max-width: 900px) {
     .group-card { width: 380px; }
@@ -306,7 +374,6 @@ body {
     .sub-value { font-size: 28px; }
     .sub-next { font-size: 18px; }
 }
-
 @media (max-width: 480px) {
     .station-bar { font-size: 18px; letter-spacing: 6px; text-indent: 6px; padding: 8px 24px; }
     .group-card { width: 100%; }
@@ -321,7 +388,6 @@ body {
     .upload-btn { width: 80px; height: 80px; border-radius: 18px; }
     .upload-btn svg { width: 38px; height: 38px; }
 }
-
 .search-bar {
     display: flex;
     gap: 12px;
@@ -335,11 +401,10 @@ body {
     width: 100%;
     max-width: 700px;
 }
-
 .search-bar select {
     flex: 0 1 auto; /* 防止被 flex 撑开 */
-    width: 160px;   /* 固定宽度 */
-    height: 44px;   /* 固定高度 */
+    width: 160px; /* 固定宽度 */
+    height: 44px; /* 固定高度 */
     padding: 0 12px;
     font-size: 16px; /* 调小字体 */
     font-family: inherit;
@@ -351,14 +416,12 @@ body {
     cursor: pointer;
     transition: border-color 0.3s;
 }
-
 .search-bar select:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
-
 .search-bar button {
-    height: 44px;   /* 与下拉框高度一致 */
+    height: 44px; /* 与下拉框高度一致 */
     padding: 0 28px;
     font-size: 16px;
     font-family: inherit;
@@ -369,7 +432,6 @@ body {
     cursor: pointer;
     transition: opacity 0.2s;
 }
-
 /* 空状态卡片（置灰） */
 .empty-card {
     border-color: var(--grey) !important;
@@ -379,15 +441,12 @@ body {
     min-height: 200px;
     border-style: dashed !important;
 }
-
 .search-bar button:hover {
     opacity: 0.85;
 }
-
 .search-bar button:active {
     opacity: 0.7;
 }
-
 @media (max-width: 480px) {
     .station-bar { font-size: 18px; letter-spacing: 6px; text-indent: 6px; padding: 8px 24px; }
     .group-card { width: 100%; }
@@ -401,7 +460,6 @@ body {
     .footer-date { font-size: 17px; }
     .upload-btn { width: 80px; height: 80px; border-radius: 18px; }
     .upload-btn svg { width: 38px; height: 38px; }
-
     /* 手机端搜索栏适配：改为同一行 */
     .search-bar {
         flex-direction: row;
@@ -425,7 +483,6 @@ body {
         font-size: 14px;
     }
 }
-
 #top-bar {
     position: sticky;
     top: 0;
@@ -437,21 +494,18 @@ body {
     -webkit-backdrop-filter: blur(6px);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     padding: 12px 16px 10px;
-
     /* 使用 flex 纵向布局，统一控制子元素间距 */
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 10px;
 }
-
 /* 限制内部元素最大宽度，防止大屏拉得太长 */
 #top-bar #station-bar {
     width: 100%;
     max-width: 1100px;
     margin: 0;
 }
-
 /* 覆盖原有 search-bar 的 margin 和 padding，让它融入 banner */
 #top-bar .search-bar {
     margin-bottom: 0;
@@ -459,7 +513,6 @@ body {
     background: transparent;
     max-width: 1100px;
 }
-
 /* ============ 导航按钮栏 ============ */
 #nav-bar {
     display: flex;
@@ -469,11 +522,9 @@ body {
     width: 100%;
     max-width: 1100px;
 }
-
 #nav-bar:empty {
     display: none;
 }
-
 #nav-bar .nav-btn {
     border: 1px solid var(--line-color, #ccc);
     background: var(--line-color, #eee);
@@ -491,12 +542,20 @@ body {
     text-overflow: ellipsis;
     font-family: inherit;
 }
-
 #nav-bar .nav-btn:hover {
     transform: translateY(-1px);
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
 }
-
 #nav-bar .nav-btn:active {
     transform: translateY(0);
+}
+@media (max-width: 480px) {
+    .main-value.text-center .countdown-wrap {
+        width: 46px;
+        height: 46px;
+        margin-left: 10px;
+    }
+    .circle-text {
+        font-size: 12px;
+    }
 }
