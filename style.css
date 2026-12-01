@@ -1,23 +1,16 @@
-/* ============ 基础设置 ============ */
+/* 在原本的 * 选择器中追加 touch-action */
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    /* 🔴 新增：禁止选择文本及长按弹出菜单 */
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
+    /* 🔴 新增：防止双击缩放 */
+    touch-action: manipulation;
 }
 
-:root {
-    --line-color: #f3d03e;
-    --line-text-color: #000000;
-    --red: #d32f2f;
-    --amber: #e8a300;
-    --grey: #9e9e9e;
-    --express-green: #00a651;
-}
-
+/* 在原本的 body 选择器中追加 touch-action */
 body {
     font-family: "SimHei", "黑体", "Heiti SC", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif !important;
     background: #ffffff;
@@ -28,6 +21,17 @@ body {
     min-height: 100vh;
     padding: 28px 16px 40px;
     overflow-x: hidden;
+    /* 🔴 新增：允许横向纵向滑动，但禁止双指缩放 */
+    touch-action: pan-x pan-y;
+}
+
+:root {
+    --line-color: #f3d03e;
+    --line-text-color: #000000;
+    --red: #d32f2f;
+    --amber: #e8a300;
+    --grey: #9e9e9e;
+    --express-green: #00a651;
 }
 
 /* ============ 上传界面 ============ */
@@ -770,8 +774,6 @@ body {
     width: 100%;
     max-width: 1100px;
     flex-wrap: wrap;
-    margin-top: -4px;
-    margin-bottom: 4px;
 }
 
 .transfer-btn {
@@ -815,4 +817,22 @@ body {
     justify-content: center;
     align-items: center;
     font-weight: bold;
+}
+.top-next-name {
+    background: rgba(255, 255, 255, 0.35);
+    padding: 4px 12px;
+    border-radius: 6px;
+    display: inline-block;
+    transition: background 0.2s;
+    cursor: pointer;
+}
+.top-next-name:active {
+    background: rgba(0, 0, 0, 0.1);
+}
+.sub-next {
+    /* 移除 cursor 和 active 动画 */
+    font-size: 20px;
+    font-weight: normal;
+    color: #555;
+    white-space: nowrap;
 }
