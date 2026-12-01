@@ -1,5 +1,13 @@
 /* ============ 基础设置 ============ */
-* { margin: 0; padding: 0; box-sizing: border-box; }
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    /* 🔴 新增：禁止选择文本及长按弹出菜单 */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
 
 :root {
     --line-color: #f3d03e;
