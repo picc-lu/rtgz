@@ -64,8 +64,23 @@
 </div>
 
 <script src="data/GZCoords.js"></script>
-<!--<script src="script.js"></script>-->
-<script src="script_zip.js"></script>
+<script>
+    (function () {
+        function loadScript(src) {
+            return new Promise(function (resolve, reject) {
+                const s = document.createElement('script');
+                s.src = src;
+                s.onload = resolve;
+                s.onerror = reject;
+                document.head.appendChild(s);
+            });
+        }
+
+        loadScript('script.js').catch(function () {
+            return loadScript('script_zip.js');
+        });
+    })();
+</script>
 
 </body>
 </html>
