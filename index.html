@@ -22,19 +22,33 @@
 </div>
 
 <div id="top-bar">
-    <!-- 顶部站名 -->
-    <div class="station-bar" id="station-bar" style="display:none">地铁站</div>
-
-    <!-- 搜索选择栏 -->
-    <div class="search-bar" id="search-bar" style="display:none">
-        <select id="line-select">
-            <option value="">选择线路</option>
-        </select>
-        <select id="station-select" disabled>
-            <option value="">选择站点</option>
-        </select>
-        <button id="search-btn">确定</button>
+    <!-- 独立的抽屉控制按钮 -->
+    <div class="drawer-toggle-bar" id="drawer-toggle-bar">
+        <button id="toggle-search-btn" class="toggle-handle">
+            <span>线路与站点</span>
+            <span class="arrow">▼</span>
+        </button>
+        <!-- 新增：附近站点按钮 -->
+        <button id="nearby-btn" class="toggle-handle" style="margin-left: 10px;">
+            <span>📍 附近</span>
+        </button>
     </div>
+
+    <!-- 抽屉：包裹搜索栏 -->
+    <div class="search-drawer" id="search-drawer">
+        <div class="search-bar" id="search-bar">
+            <div id="line-select" class="custom-line-select"></div>
+            <div id="station-select" class="custom-station-select"></div>
+        </div>
+    </div>
+
+    <!-- 顶部站名 -->
+    <div class="station-bar-wrap" id="station-bar-wrap" style="display:none">
+        <div class="station-bar" id="station-bar">地铁站</div>
+    </div>
+
+    <div id="transfer-bar" style="display:none;"></div>
+
     <div id="nav-bar">
         <button id="nav-to-cards" type="button"></button>
     </div>
@@ -49,6 +63,7 @@
     <div class="footer-clock" id="clock">--:--</div>
 </div>
 
+<script src="data/GZCoords.js"></script>
 <!--<script src="script.js"></script>-->
 <script src="script_zip.js"></script>
 
