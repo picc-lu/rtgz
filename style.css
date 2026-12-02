@@ -1,4 +1,4 @@
-/* 在原本的 * 选择器中追加 touch-action */
+/* 在原本的 * 选择器中追加 -webkit-tap-highlight-color */
 * {
     margin: 0;
     padding: 0;
@@ -6,10 +6,10 @@
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
-    /* 🔴 新增：防止双击缩放 */
+    -webkit-tap-highlight-color: transparent;
+    /* 防止双击缩放 */
     touch-action: manipulation;
 }
-
 /* 在原本的 body 选择器中追加 touch-action */
 body {
     font-family: "SimHei", "黑体", "Heiti SC", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif !important;
@@ -21,10 +21,9 @@ body {
     min-height: 100vh;
     padding: 28px 16px 40px;
     overflow-x: hidden;
-    /* 🔴 新增：允许横向纵向滑动，但禁止双指缩放 */
+    /* 新增：允许横向纵向滑动，但禁止双指缩放 */
     touch-action: pan-x pan-y;
 }
-
 :root {
     --line-color: #f3d03e;
     --line-text-color: #000000;
@@ -33,7 +32,6 @@ body {
     --grey: #9e9e9e;
     --express-green: #00a651;
 }
-
 /* ============ 上传界面 ============ */
 .upload-view {
     flex: 1;
@@ -42,7 +40,6 @@ body {
     justify-content: center;
     width: 100%;
 }
-
 .upload-btn {
     display: inline-flex;
     align-items: center;
@@ -57,12 +54,10 @@ body {
     user-select: none;
     transition: background-color 0.2s, border-color 0.3s, color 0.3s;
 }
-
 .upload-btn:hover { background: #fafafa; }
 .upload-btn:active { background: #f0f0f0; }
 .upload-btn svg { width: 44px; height: 44px; }
 .upload-btn input { display: none; }
-
 /* ============ 顶部固定栏 ============ */
 #top-bar {
     position: sticky;
@@ -80,7 +75,6 @@ body {
     align-items: center;
     gap: 10px;
 }
-
 /* 站名栏 */
 .station-bar {
     width: 100%;
@@ -97,7 +91,6 @@ body {
     margin: 0;
     transition: background-color 0.3s, color 0.3s;
 }
-
 /* ============ 自定义搜索栏 ============ */
 .search-bar {
     display: flex;
@@ -110,7 +103,6 @@ body {
     padding: 0;
     background: transparent;
 }
-
 /* 线路按钮容器（多行自适应） */
 .custom-line-select {
     display: flex;
@@ -119,7 +111,6 @@ body {
     justify-content: center;
     width: 100%;
 }
-
 .custom-line-select .line-btn {
     padding: 6px 16px;
     border-radius: 6px;
@@ -130,14 +121,12 @@ body {
     transition: transform 0.1s, box-shadow 0.1s;
     text-align: center;
 }
-
 /* 选中的线路高亮 */
 .custom-line-select .line-btn.active {
     box-shadow: 0 0 0 3px #000;
     transform: scale(1.05);
     z-index: 1;
 }
-
 /* 站点按钮容器（两列网格） */
 .custom-station-select {
     display: grid;
@@ -149,10 +138,11 @@ body {
     overflow-y: auto;
     padding: 4px;
 }
-
+/* 未选中：浅灰背景 */
 .custom-station-select .station-btn {
     padding: 10px 12px;
     background: #f5f5f5;
+    color: #333333; /* 文字黑色 */
     border-radius: 6px;
     text-align: center;
     font-size: 16px;
@@ -161,19 +151,16 @@ body {
     border: 2px solid transparent;
     transition: background 0.2s;
 }
-
 .custom-station-select .station-btn:hover {
     background: #e8e8e8;
 }
-
-/* 选中的站点高亮 */
+/* 已选中：深灰背景，白色文字 */
 .custom-station-select .station-btn.active {
-    background: var(--line-color);
-    color: var(--line-text-color);
+    background: #707070;
+    color: #ffffff;
     font-weight: bold;
-    border-color: rgba(0, 0, 0, 0.2);
+    border-color: #494949; /* 可选：加一点深色边框增加立体感 */
 }
-
 /* ============ 导航按钮栏 ============ */
 #nav-bar {
     display: flex;
@@ -183,38 +170,52 @@ body {
     width: 100%;
     max-width: 1100px;
 }
-
 #nav-bar:empty {
     display: none;
 }
-
+#nav-bar .nav-group-container {
+    display: flex;
+    align-items: stretch;
+    background: #ffffff;
+    border: 2px solid var(--line-color, #ccc);
+    border-radius: 8px; /* 圆角矩形 */
+    overflow: hidden;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    max-width: 100%;
+    overflow-x: auto; /* 如果方向太多，支持横向滑动 */
+    scrollbar-width: none; /* 隐藏滚动条 (Firefox) */
+}
+#nav-bar .nav-group-container::-webkit-scrollbar {
+    display: none; /* 隐藏滚动条 (Chrome/Safari) */
+}
 #nav-bar .nav-btn {
-    border: 1px solid var(--line-color, #ccc);
-    background: var(--line-color, #eee);
-    color: var(--line-text-color, #000);
-    border-radius: 999px;
-    padding: 6px 14px;
+    border: none;
+    background: transparent;
+    color: var(--line-color, #000);
+    border-radius: 0;
+    padding: 8px 10px;
     font-size: 13px;
+    font-weight: bold;
     line-height: 1.2;
     cursor: pointer;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-    transition: transform 0.15s, box-shadow 0.15s;
+    transition: background 0.2s;
     white-space: nowrap;
-    max-width: 45vw;
-    overflow: hidden;
-    text-overflow: ellipsis;
     font-family: inherit;
+    flex-shrink: 0;
+    box-shadow: none;
 }
-
 #nav-bar .nav-btn:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18);
+    background: rgba(0, 0, 0, 0.05);
 }
-
 #nav-bar .nav-btn:active {
-    transform: translateY(0);
+    background: rgba(0, 0, 0, 0.1);
 }
-
+#nav-bar .nav-divider {
+    width: 1px;
+    background: #cccccc;
+    margin: 8px 0; /* 上下留一点空隙，不顶满 */
+    flex-shrink: 0;
+}
 /* ============ 卡片容器 ============ */
 .cards-container {
     display: flex;
@@ -224,7 +225,6 @@ body {
     width: 100%;
     max-width: 1100px;
 }
-
 .group-card {
     flex: 0 0 auto;
     width: 440px;
@@ -236,7 +236,6 @@ body {
     flex-direction: column;
     transition: border-color 0.3s;
 }
-
 /* 空状态卡片 */
 .empty-card {
     border-color: var(--grey) !important;
@@ -246,7 +245,6 @@ body {
     min-height: 200px;
     border-style: dashed !important;
 }
-
 .empty-tip {
     text-align: center;
     color: var(--grey);
@@ -254,7 +252,6 @@ body {
     padding: 40px 20px;
     width: 100%;
 }
-
 /* ============ 卡片内部区域 ============ */
 /* 1. 顶部：下一站 */
 .top-next-station {
@@ -267,7 +264,6 @@ body {
     justify-content: space-between;
     transition: background-color 0.3s, color 0.3s, border-color 0.3s;
 }
-
 .top-next-label { font-size: 20px; font-weight: normal; }
 .top-next-name { font-size: 36px; font-weight: normal; letter-spacing: 1px; }
 .top-next-name, .sub-next {
@@ -277,7 +273,6 @@ body {
 .top-next-name:active, .sub-next:active {
     opacity: 0.5;
 }
-
 /* 2. 主区域：本趟列车 */
 .main-panel {
     padding: 5px 14px 16px;
@@ -287,7 +282,6 @@ body {
     position: relative;
     transition: border-color 0.3s;
 }
-
 .main-label {
     font-size: 37px;
     letter-spacing: 5px;
@@ -295,7 +289,6 @@ body {
     color: #000;
     margin-bottom: 10px;
 }
-
 .main-dest {
     font-size: 60px;
     font-weight: normal;
@@ -304,7 +297,6 @@ body {
     margin-bottom: 10px;
     white-space: nowrap;
 }
-
 .main-value {
     font-size: 54px;
     font-weight: normal;
@@ -313,13 +305,11 @@ body {
     color: #000;
     margin-top: 4px;
 }
-
 /* 居中文字与右侧倒计时挂件 */
 .main-value.text-center {
     display: inline-block;
     position: relative;
 }
-
 .main-value.text-center .side-sub {
     position: absolute;
     left: 100%;
@@ -329,7 +319,6 @@ body {
     letter-spacing: 0;
     white-space: nowrap;
 }
-
 /* 秒数文本通用样式（浅灰、略小） */
 .time-sec {
     color: #999999;
@@ -337,7 +326,6 @@ body {
     margin-left: 0;
     letter-spacing: 0;
 }
-
 /* 3. 次区域：下一趟 / 第三趟 */
 .sub-panel {
     padding: 12px 24px;
@@ -347,22 +335,18 @@ body {
     align-items: flex-end;
     transition: border-color 0.3s;
 }
-
 .sub-panel:last-child { border-bottom: none; }
-
 .sub-left {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
 }
-
 .sub-label {
     font-size: 17px;
     letter-spacing: 3px;
     color: #000;
     margin-bottom: 4px;
 }
-
 .sub-dest {
     font-size: 32px;
     font-weight: normal;
@@ -371,19 +355,16 @@ body {
     margin-bottom: 2px;
     white-space: nowrap;
 }
-
 .sub-value {
     font-size: 32px;
     font-weight: normal;
     line-height: 1.2;
     color: #000;
 }
-
 .sub-value.text-center {
     display: inline-block;
     position: relative;
 }
-
 .sub-value.text-center .side-sub {
     position: absolute;
     left: 100%;
@@ -392,27 +373,23 @@ body {
     font-size: 0.5em;
     letter-spacing: 0;
 }
-
 .sub-right {
     display: flex;
     justify-content: flex-end;
     align-items: flex-end;
     padding-bottom: 4px;
 }
-
 .sub-next {
     font-size: 20px;
     font-weight: normal;
     color: #555;
     white-space: nowrap;
 }
-
 /* ============ 快车标签 ============ */
 .dest-wrapper {
     position: relative;
     display: inline-block;
 }
-
 .main-dest .express-badge {
     position: absolute;
     left: 100%;
@@ -428,7 +405,6 @@ body {
     white-space: nowrap;
     letter-spacing: 1px;
 }
-
 .sub-dest .express-badge {
     position: absolute;
     left: 100%;
@@ -444,22 +420,18 @@ body {
     white-space: nowrap;
     letter-spacing: 1px;
 }
-
 /* ============ 状态颜色与动画 ============ */
 .state-approaching { color: var(--amber); }
 .state-arrived { color: var(--red); }
 .state-gone { color: var(--grey); }
-
 .anim-text-blink {
     animation: blink 1s infinite;
     display: inline-block;
 }
-
 @keyframes blink {
     0%, 100% { opacity: 1; }
     50% { opacity: .35; }
 }
-
 /* ============ 倒计时圆盘 ============ */
 .countdown-wrap {
     position: relative;
@@ -467,7 +439,6 @@ body {
     height: 54px;
     flex-shrink: 0;
 }
-
 .main-value.text-center .countdown-wrap {
     position: absolute;
     left: 100%;
@@ -475,18 +446,15 @@ body {
     transform: translateY(-50%);
     margin-left: 14px;
 }
-
 .countdown-svg {
     width: 100%;
     height: 100%;
 }
-
 .circle-bg {
     fill: none;
     stroke: #eee;
     stroke-width: 4;
 }
-
 .circle-bar {
     fill: none;
     stroke: var(--red);
@@ -494,7 +462,6 @@ body {
     stroke-linecap: round;
     transition: stroke-dasharray 1s linear;
 }
-
 .circle-text {
     position: absolute;
     inset: 0;
@@ -506,7 +473,6 @@ body {
     color: var(--red);
     pointer-events: none;
 }
-
 /* ============ 底部信息栏 ============ */
 .footer {
     display: flex;
@@ -516,13 +482,11 @@ body {
     margin-top: 30px;
     padding: 6px 20px;
 }
-
 .footer-date {
     font-size: 20px;
     color: #333;
     letter-spacing: 1px;
 }
-
 .footer-clock {
     font-size: 40px;
     font-weight: normal;
@@ -530,7 +494,6 @@ body {
     letter-spacing: 2px;
     color: #000;
 }
-
 /* ============ 响应式适配 ============ */
 @media (max-width: 900px) {
     .group-card { width: 380px; }
@@ -541,13 +504,10 @@ body {
     .sub-value { font-size: 28px; }
     .sub-next { font-size: 18px; }
 }
-
 @media (max-width: 480px) {
     body { padding: 12px 8px 20px; }
-
     /* 顶部栏 */
     .station-bar { font-size: 18px; letter-spacing: 6px; text-indent: 6px; padding: 8px 24px; }
-
     /* 自定义搜索栏 */
     .custom-line-select { gap: 6px; }
     .custom-line-select .line-btn {
@@ -563,7 +523,6 @@ body {
         font-size: 14px;
         padding: 8px 4px;
     }
-
     /* 卡片内部 */
     .group-card { width: 100%; }
     .top-next-label { font-size: 17px; }
@@ -572,7 +531,6 @@ body {
     .main-value { font-size: 42px; }
     .sub-dest { font-size: 26px; }
     .sub-value { font-size: 26px; }
-
     /* 圆盘缩小 */
     .main-value.text-center .countdown-wrap {
         width: 46px;
@@ -580,7 +538,6 @@ body {
         margin-left: 10px;
     }
     .circle-text { font-size: 12px; }
-
     /* 底部与上传 */
     .footer-clock { font-size: 32px; }
     .footer-date { font-size: 17px; }
@@ -592,36 +549,38 @@ body {
     width: 100%;
     display: flex;
     justify-content: center;
-    padding-bottom: 4px;
+    gap: 12px;
+    padding-bottom: 8px;
 }
-
 .toggle-handle {
-    background: #f0f0f0;
-    border: 1px solid #ddd;
-    border-radius: 20px;
-    padding: 6px 16px;
+    background: #ffffff;
+    border: none;
+    border-radius: 999px; /* 胶囊形状 */
+    padding: 8px 18px; /* 调整内边距让按钮更舒展 */
     font-size: 14px;
+    font-weight: 500; /* 稍微加粗一点点 */
     color: #333;
     cursor: pointer;
     display: flex;
     align-items: center;
-    gap: 8px;
-    transition: background 0.2s, border-color 0.2s;
+    gap: 6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    transition: transform 0.15s ease, background 0.2s, box-shadow 0.2s;
     font-family: inherit;
 }
-
-.toggle-handle:active { background: #e0e0e0; }
-
-.toggle-handle .arrow {
-    font-size: 12px;
-    transition: transform 0.3s ease;
-    color: #666;
+.toggle-handle:active {
+    background: #f8f8f8;
+    transform: scale(0.95);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
 }
-
+.toggle-handle .arrow {
+    font-size: 10px; /* 箭头调小一点更精致 */
+    transition: transform 0.3s ease;
+    color: #888; /* 箭头颜色变浅，不喧宾夺主 */
+}
 .toggle-handle.open .arrow {
     transform: rotate(180deg); /* 展开时箭头朝上 */
 }
-
 /* 抽屉容器 */
 .search-drawer {
     width: 100%;
@@ -629,15 +588,16 @@ body {
     overflow: hidden;
     max-height: 0;
     opacity: 0;
+    margin-top: -10px;
+    margin-bottom: -10px;
     transition: max-height 0.3s ease-in-out, opacity 0.3s ease-in-out, margin 0.3s ease;
 }
-
 .search-drawer.open {
     max-height: 800px;
     opacity: 1;
+    margin-top: 0;
     margin-bottom: 10px;
 }
-
 /* 修复选中边框被裁剪的问题 */
 .custom-line-select {
     display: flex;
@@ -647,7 +607,6 @@ body {
     width: 100%;
     padding: 6px 4px; /* 新增：给外圈黑框留出空间 */
 }
-
 /* 站名容器（不再需要右侧留白，因为按钮移走了） */
 .station-bar-wrap {
     position: relative;
@@ -657,7 +616,6 @@ body {
     display: flex;
     align-items: center;
 }
-
 .station-bar-wrap .station-bar {
     flex: 1;
     padding: 10px 40px;
@@ -672,13 +630,11 @@ body {
     align-items: flex-end;
     justify-content: center;
 }
-
 @media (min-width: 481px) {
     .nearby-panel {
         align-items: center;
     }
 }
-
 .nearby-container {
     background: #fff;
     width: 100%;
@@ -689,19 +645,16 @@ body {
     flex-direction: column;
     animation: slideUp 0.3s ease;
 }
-
 @media (min-width: 481px) {
     .nearby-container {
         border-radius: 16px;
         max-height: 600px;
     }
 }
-
 @keyframes slideUp {
     from { transform: translateY(100%); }
     to { transform: translateY(0); }
 }
-
 .nearby-header {
     display: flex;
     justify-content: space-between;
@@ -711,12 +664,10 @@ body {
     font-weight: bold;
     font-size: 16px;
 }
-
 .nearby-header-actions {
     display: flex;
     gap: 12px;
 }
-
 .nearby-refresh, .nearby-close {
     background: none;
     border: none;
@@ -725,24 +676,21 @@ body {
     color: #666;
     padding: 0;
 }
-
 .nearby-refresh.spinning svg {
     animation: spin 1s linear infinite;
 }
-
-@keyframes spin { 100% { transform: rotate(360deg); } }
-
+@keyframes spin {
+    100% { transform: rotate(360deg); }
+}
 .nearby-body {
     padding: 16px;
     overflow-y: auto;
 }
-
 .nearby-loading, .nearby-error {
     text-align: center;
     color: #666;
     padding: 20px 0;
 }
-
 .nearby-item {
     display: flex;
     justify-content: space-between;
@@ -751,13 +699,10 @@ body {
     border-bottom: 1px solid #f5f5f5;
     cursor: pointer;
 }
-
 .nearby-item:active { background: #f9f9f9; }
-
 .nearby-info { display: flex; flex-direction: column; gap: 4px; }
 .nearby-name { font-size: 16px; font-weight: bold; }
 .nearby-dist { font-size: 12px; color: #888; }
-
 .nearby-badges { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .nearby-badge {
     padding: 4px 8px;
@@ -775,7 +720,6 @@ body {
     max-width: 1100px;
     flex-wrap: wrap;
 }
-
 .transfer-btn {
     border: none;
     border-radius: 999px;
@@ -783,14 +727,13 @@ body {
     font-size: 13px;
     font-family: inherit;
     cursor: pointer;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
     transition: transform 0.1s;
     font-weight: bold;
 }
 .transfer-btn:active {
     transform: scale(0.95);
 }
-
 /* ============ 附近站点内嵌线路选择 ============ */
 .nearby-item {
     flex-wrap: wrap; /* 允许子元素换行 */
