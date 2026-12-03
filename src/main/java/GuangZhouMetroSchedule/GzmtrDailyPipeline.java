@@ -64,7 +64,7 @@ public class GzmtrDailyPipeline {
     private static final Path BASE_DIR = Paths.get("data");
     private static final Path RAW_DIR = BASE_DIR.resolve("raw").resolve(LocalDate.now().toString());
     private static final Path SIMPLIFIED_DIR = BASE_DIR.resolve("simplified").resolve(LocalDate.now().toString());
-    private static final Path ENCRYPTED_DIR = BASE_DIR.resolve("enc");
+    private static final Path ENCRYPTED_DIR = BASE_DIR.resolve("enc").resolve("latest");
 
     // AES-GCM 参数
     private static final int SALT_LEN = 16;
@@ -131,6 +131,16 @@ public class GzmtrDailyPipeline {
         // ---------- 阶段 3：AES 加密 ----------
         System.out.println("========== 阶段 3/3：AES 加密 ==========");
         Files.createDirectories(ENCRYPTED_DIR);
+
+        File[] oldEncFiles = ENCRYPTED_DIR.toFile().listFiles();
+        if (oldEncFiles != null) {
+            for (File oldFile : oldEncFiles) {
+                if (oldFile.isFile()) {
+                    oldFile.delete();
+                }
+            }
+        }
+
         final List<Path> toEncrypt = new ArrayList<Path>();
         Files.walkFileTree(SIMPLIFIED_DIR, new SimpleFileVisitor<Path>() {
             @Override
