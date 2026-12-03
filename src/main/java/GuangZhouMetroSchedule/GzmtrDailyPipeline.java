@@ -40,6 +40,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.time.ZoneId;
 
 public class GzmtrDailyPipeline {
 
@@ -61,9 +62,13 @@ public class GzmtrDailyPipeline {
     }
 
     // ================= 路径（Actions 中使用相对路径） =================
+    // 强制使用上海时区，确保无论服务器在哪个时区，拿到的都是北京时间
+    private static final ZoneId ZONE_SHANGHAI = ZoneId.of("Asia/Shanghai");
+    private static final String TODAY_STR = LocalDate.now(ZONE_SHANGHAI).toString();
+
     private static final Path BASE_DIR = Paths.get("data");
-    private static final Path RAW_DIR = BASE_DIR.resolve("raw").resolve(LocalDate.now().toString());
-    private static final Path SIMPLIFIED_DIR = BASE_DIR.resolve("simplified").resolve(LocalDate.now().toString());
+    private static final Path RAW_DIR = BASE_DIR.resolve("raw").resolve(TODAY_STR);
+    private static final Path SIMPLIFIED_DIR = BASE_DIR.resolve("simplified").resolve(TODAY_STR);
     private static final Path ENCRYPTED_DIR = BASE_DIR.resolve("enc").resolve("latest");
 
     // AES-GCM 参数
@@ -167,14 +172,13 @@ public class GzmtrDailyPipeline {
         System.out.println("✅ 加密完成，成功 " + encOk + " 个文件，输出目录: " + ENCRYPTED_DIR);
 
         // ---------- 阶段 4：生成 latest_date 文件 ----------
-        String todayStr = LocalDate.now().toString(); // 默认格式就是 yyyy-MM-dd
+        String todayStr = TODAY_STR; // 使用前面定义的北京时间
         Path dateFile = Paths.get("latest_date"); // 默认在项目根目录
         Files.write(dateFile, todayStr.getBytes(StandardCharsets.UTF_8));
         System.out.println("✅ 已在根目录生成 latest_date 文件，内容为: " + todayStr);
     }
 
     // ================= 阶段 1 实现 =================
-
     private static Set<String> fetchAllStationNos() throws Exception {
         Set<String> stationNos = new LinkedHashSet<String>();
         String response = sendGetRequest(STATION_LIST_URL);
