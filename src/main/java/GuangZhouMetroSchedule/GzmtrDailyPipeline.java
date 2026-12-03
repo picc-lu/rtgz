@@ -101,7 +101,7 @@ public class GzmtrDailyPipeline {
                 System.err.println("⚠️ 站点 " + stationNo + " 抓取失败，跳过: " + e.getMessage());
             }
             // 轻微延迟，避免给 API 造成过大压力
-            Thread.sleep(50);
+            Thread.sleep(500);
         }
 
         // ---------- 阶段 2：简化数据 ----------
@@ -165,6 +165,12 @@ public class GzmtrDailyPipeline {
             }
         }
         System.out.println("✅ 加密完成，成功 " + encOk + " 个文件，输出目录: " + ENCRYPTED_DIR);
+
+        // ---------- 阶段 4：生成 latest_date 文件 ----------
+        String todayStr = LocalDate.now().toString(); // 默认格式就是 yyyy-MM-dd
+        Path dateFile = Paths.get("latest_date"); // 默认在项目根目录
+        Files.write(dateFile, todayStr.getBytes(StandardCharsets.UTF_8));
+        System.out.println("✅ 已在根目录生成 latest_date 文件，内容为: " + todayStr);
     }
 
     // ================= 阶段 1 实现 =================
