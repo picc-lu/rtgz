@@ -1,0 +1,561 @@
+package GuangZhouMetroSchedule;
+
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONArray;
+import com.alibaba.fastjson.JSONObject;
+import com.alibaba.fastjson.serializer.SerializerFeature;
+
+import javax.crypto.Cipher;
+import javax.crypto.SecretKey;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.PBEKeySpec;
+import javax.crypto.spec.SecretKeySpec;
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+public class GzmtrDailyPipeline {
+
+    // ================= 从环境变量读取的敏感配置（GitHub Secrets 注入） =================
+    private static final String API_CODE = requireEnv("GZMTR_API_CODE");
+    private static final String ARRIVAL_KEY_PREFIX = requireEnv("GZMTR_ARRIVAL_KEY_PREFIX");
+    private static final String AES_PASSWORD = requireEnv("GZMTR_AES_PASSWORD");
+    private static final String STATION_LIST_URL = requireEnv("GZMTR_STATION_LIST_URL");
+    private static final String ARRIVAL_TIME_BASE_URL = requireEnv("GZMTR_ARRIVAL_TIME_BASE_URL");
+    private static final byte[] ARRIVAL_IV =
+            requireEnv("GZMTR_ARRIVAL_IV").getBytes(StandardCharsets.US_ASCII);
+
+    // IV 长度校验：AES 块大小固定 16 字节，长度不对直接启动失败
+    static {
+        if (ARRIVAL_IV.length != 16) {
+            throw new IllegalStateException(
+                    "GZMTR_ARRIVAL_IV 必须为 16 字节（ASCII 字符），当前为 " + ARRIVAL_IV.length + " 字节");
+        }
+    }
+
+    // ================= 路径（Actions 中使用相对路径） =================
+    private static final Path BASE_DIR = Paths.get("data");
+    private static final Path RAW_DIR = BASE_DIR.resolve("raw").resolve(LocalDate.now().toString());
+    private static final Path SIMPLIFIED_DIR = BASE_DIR.resolve("simplified").resolve(LocalDate.now().toString());
+    private static final Path ENCRYPTED_DIR = BASE_DIR.resolve("enc");
+
+    // AES-GCM 参数
+    private static final int SALT_LEN = 16;
+    private static final int IV_LEN = 12;
+    private static final int ITERATIONS = 32;
+    private static final int KEY_BITS = 256;
+    private static final int TAG_BITS = 128;
+    private static final boolean USE_BASE64 = true;
+
+    public static void main(String[] args) {
+        try {
+            runPipeline();
+            System.out.println("🎉 全部流程执行完毕。");
+        } catch (Exception e) {
+            System.err.println("💥 流水线失败: " + e.getMessage());
+            e.printStackTrace();
+            System.exit(1); // 让 Actions 步骤标记为失败
+        }
+    }
+
+    private static void runPipeline() throws Exception {
+        // ---------- 阶段 1：抓取 & 解密 ----------
+        System.out.println("========== 阶段 1/3：抓取并解密 ==========");
+        Files.createDirectories(RAW_DIR);
+        Set<String> stationNos = fetchAllStationNos();
+        if (stationNos.isEmpty()) {
+            throw new IllegalStateException("未获取到站点列表");
+        }
+
+        for (String stationNo : stationNos) {
+            try {
+                fetchAndDecryptOne(stationNo, RAW_DIR);
+            } catch (Exception e) {
+                System.err.println("⚠️ 站点 " + stationNo + " 抓取失败，跳过: " + e.getMessage());
+            }
+            // 轻微延迟，避免给 API 造成过大压力
+            Thread.sleep(50);
+        }
+
+        // ---------- 阶段 2：简化数据 ----------
+        System.out.println("========== 阶段 2/3：简化数据 ==========");
+        Files.createDirectories(SIMPLIFIED_DIR);
+        File[] rawFiles = RAW_DIR.toFile().listFiles(new java.io.FilenameFilter() {
+            @Override
+            public boolean accept(File dir, String name) {
+                return name.endsWith(".json");
+            }
+        });
+        if (rawFiles == null || rawFiles.length == 0) {
+            throw new IllegalStateException("raw 目录下没有 JSON 文件，无法简化");
+        }
+        SpecialTrainNoData special = collectSpecialTrainNos(rawFiles);
+        int simplifiedCount = 0;
+        for (File f : rawFiles) {
+            try {
+                processFile(f, SIMPLIFIED_DIR.toFile(), special);
+                simplifiedCount++;
+            } catch (Exception e) {
+                System.err.println("⚠️ 简化 " + f.getName() + " 失败: " + e.getMessage());
+            }
+        }
+        System.out.println("✅ 简化完成，成功 " + simplifiedCount + " 个文件");
+
+        // ---------- 阶段 3：AES 加密 ----------
+        System.out.println("========== 阶段 3/3：AES 加密 ==========");
+        Files.createDirectories(ENCRYPTED_DIR);
+        final List<Path> toEncrypt = new ArrayList<Path>();
+        Files.walkFileTree(SIMPLIFIED_DIR, new SimpleFileVisitor<Path>() {
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                if (attrs.isRegularFile() && file.toString().endsWith(".json")) {
+                    toEncrypt.add(file);
+                }
+                return FileVisitResult.CONTINUE;
+            }
+        });
+        Collections.sort(toEncrypt);
+        int encOk = 0;
+        for (Path src : toEncrypt) {
+            Path rel = SIMPLIFIED_DIR.relativize(src);
+            Path dst = ENCRYPTED_DIR.resolve(rel.toString().replace(".json", ".enc"));
+            try {
+                Files.createDirectories(dst.getParent());
+                encryptFile(src, dst);
+                encOk++;
+            } catch (Exception e) {
+                System.err.println("⚠️ 加密 " + rel + " 失败: " + e.getMessage());
+            }
+        }
+        System.out.println("✅ 加密完成，成功 " + encOk + " 个文件，输出目录: " + ENCRYPTED_DIR);
+    }
+
+    // ================= 阶段 1 实现 =================
+
+    private static Set<String> fetchAllStationNos() throws Exception {
+        Set<String> stationNos = new LinkedHashSet<String>();
+        String response = sendGetRequest(STATION_LIST_URL);
+        JSONObject root = JSON.parseObject(response);
+        JSONObject result = root.getJSONObject("result");
+        if (result == null) {
+            return stationNos;
+        }
+        String stationJson = result.getString("station");
+        if (stationJson == null || stationJson.isEmpty()) {
+            return stationNos;
+        }
+        JSONArray lines = JSON.parseObject(stationJson).getJSONArray("lines");
+        if (lines != null) {
+            for (int i = 0; i < lines.size(); i++) {
+                JSONArray list = lines.getJSONObject(i).getJSONArray("stationList");
+                if (list == null) {
+                    continue;
+                }
+                for (int j = 0; j < list.size(); j++) {
+                    String no = list.getJSONObject(j).getString("stationNo");
+                    if (no != null && !no.isEmpty()) {
+                        stationNos.add(no);
+                    }
+                }
+            }
+        }
+        return stationNos;
+    }
+
+    private static void fetchAndDecryptOne(String stationNo, Path saveDir) throws Exception {
+        // 基础 URL 来自 Secret，查询参数在代码中拼接
+        String url = ARRIVAL_TIME_BASE_URL + "?stationNo=" + stationNo + "&code=" + API_CODE;
+        String response = sendGetRequest(url);
+        JSONObject root = JSON.parseObject(response);
+        if (!"0".equals(root.getString("retcode"))) {
+            throw new IOException("retcode=" + root.getString("retcode") + ", err=" + root.getString("errMsg"));
+        }
+        JSONObject resultObj = root.getJSONObject("result");
+        if (resultObj == null) {
+            throw new IOException("result 为空");
+        }
+        String ciphertext = resultObj.getString("result");
+        if (ciphertext == null || ciphertext.isEmpty()) {
+            throw new IOException("密文为空");
+        }
+
+        String plainText = decryptArrivalTime(ciphertext, stationNo);
+        JSONObject decrypted = JSON.parseObject(plainText);
+        String oriStationC = extractOriStationC(decrypted);
+        if (oriStationC == null || oriStationC.isEmpty()) {
+            oriStationC = stationNo;
+        }
+
+        int stationInt = -1;
+        try {
+            stationInt = Integer.parseInt(stationNo);
+        } catch (NumberFormatException ignored) {
+        }
+        String fileName = oriStationC + ((stationInt == 716 || stationInt == 729) ? "（有轨）" : "") + ".json";
+
+        Path out = saveDir.resolve(fileName);
+        Files.write(out, plainText.getBytes(StandardCharsets.UTF_8));
+        System.out.println("  ✅ " + stationNo + " -> " + out.getFileName());
+    }
+
+    private static String decryptArrivalTime(String ciphertextB64, String stationNo) throws Exception {
+        String keyMaterial = ARRIVAL_KEY_PREFIX + stationNo;
+        MessageDigest md = MessageDigest.getInstance("MD5");
+        byte[] md5Bytes = md.digest(keyMaterial.getBytes(StandardCharsets.UTF_8));
+
+        StringBuilder hexString = new StringBuilder();
+        for (byte b : md5Bytes) {
+            String hex = Integer.toHexString(0xff & b);
+            if (hex.length() == 1) {
+                hexString.append('0');
+            }
+            hexString.append(hex);
+        }
+        byte[] keyBytes = hexString.toString().getBytes(StandardCharsets.US_ASCII);
+
+        byte[] cipherBytes = Base64.getDecoder().decode(ciphertextB64.replaceAll("\\s", ""));
+
+        Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
+        cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(keyBytes, "AES"), new IvParameterSpec(ARRIVAL_IV));
+        String plain = new String(cipher.doFinal(cipherBytes), StandardCharsets.UTF_8);
+        return plain.replace("\uFEFF", "").replaceAll("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]", "").trim();
+    }
+
+    private static String extractOriStationC(JSONObject json) {
+        for (String line : json.keySet()) {
+            JSONObject lineObj = json.getJSONObject(line);
+            for (String dir : lineObj.keySet()) {
+                JSONArray trains = lineObj.getJSONArray(dir);
+                if (trains != null && !trains.isEmpty()) {
+                    JSONObject first = trains.getJSONObject(0);
+                    if (first.containsKey("oriStationC")) {
+                        return first.getString("oriStationC");
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    // ================= 阶段 2：简化 =================
+
+    private static class SpecialTrainNoData {
+        Set<String> outerKeyTrainNos = new HashSet<String>();
+        Set<String> outerTargetTrainNos = new HashSet<String>();
+        Set<String> innerKeyTrainNos = new HashSet<String>();
+        Set<String> innerAdjustedTrainNos = new HashSet<String>();
+    }
+
+    private static SpecialTrainNoData collectSpecialTrainNos(File[] files) {
+        Set<String> datangOuter = new HashSet<String>();
+        Set<String> longtanOuter = new HashSet<String>();
+        Set<String> pazhouInner = new HashSet<String>();
+        Set<String> chishaInner = new HashSet<String>();
+
+        for (File file : files) {
+            String stationName = getStationName(file);
+            try {
+                JSONObject root = JSON.parseObject(
+                        new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+                if ("大塘".equals(stationName)) {
+                    collectTrainNos(root, "11", "0", datangOuter);
+                } else if ("龙潭".equals(stationName)) {
+                    collectTrainNos(root, "11", "0", longtanOuter);
+                } else if ("琶洲".equals(stationName)) {
+                    collectTrainNos(root, "11", "1", pazhouInner);
+                } else if ("赤沙".equals(stationName)) {
+                    collectTrainNos(root, "11", "1", chishaInner);
+                }
+            } catch (Exception e) {
+                System.err.println("⚠️ 预处理 " + file.getName() + " 失败: " + e.getMessage());
+            }
+        }
+
+        SpecialTrainNoData data = new SpecialTrainNoData();
+        for (String t : datangOuter) {
+            if (!longtanOuter.contains(t)) {
+                data.outerKeyTrainNos.add(t);
+            }
+        }
+        for (String t : data.outerKeyTrainNos) {
+            String a = adjustTrainNo(t, -2);
+            if (a != null) {
+                data.outerTargetTrainNos.add(a);
+            }
+        }
+        for (String t : pazhouInner) {
+            if (!chishaInner.contains(t)) {
+                data.innerKeyTrainNos.add(t);
+            }
+        }
+        for (String t : data.innerKeyTrainNos) {
+            String a = adjustTrainNo(t, -2);
+            if (a != null) {
+                data.innerAdjustedTrainNos.add(a);
+            }
+        }
+        return data;
+    }
+
+    private static void collectTrainNos(JSONObject root, String lineId, String dir, Set<String> target) {
+        JSONObject lineObj = root.getJSONObject(lineId);
+        if (lineObj == null) {
+            return;
+        }
+        JSONArray trains = lineObj.getJSONArray(dir);
+        if (trains == null) {
+            return;
+        }
+        for (int i = 0; i < trains.size(); i++) {
+            JSONObject train = trains.getJSONObject(i);
+            if (train != null) {
+                String no = train.getString("trainNo");
+                if (no != null) {
+                    target.add(no);
+                }
+            }
+        }
+    }
+
+    private static String adjustTrainNo(String trainNo, int delta) {
+        if (trainNo == null || !trainNo.matches("\\d+")) {
+            return null;
+        }
+        try {
+            long n = Long.parseLong(trainNo) + delta;
+            if (n < 0) {
+                return null;
+            }
+            return String.format("%0" + trainNo.length() + "d", n);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static void processFile(File file, File outDir, SpecialTrainNoData special) throws Exception {
+        JSONObject root = JSON.parseObject(
+                new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+        String stationName = getStationName(file);
+
+        for (String lineId : root.keySet()) {
+            JSONObject directions = root.getJSONObject(lineId);
+            if (directions == null) {
+                continue;
+            }
+
+            // Java 8：传统 switch 语句
+            String mappedLineId;
+            switch (lineId) {
+                case "30":
+                    mappedLineId = "3北";
+                    break;
+                case "32":
+                    mappedLineId = "14支";
+                    break;
+                case "42":
+                    mappedLineId = "佛2";
+                    break;
+                case "43":
+                    mappedLineId = "佛3";
+                    break;
+                case "60":
+                    mappedLineId = "广佛";
+                    break;
+                case "61":
+                    mappedLineId = "TNH1";
+                    break;
+                case "99":
+                    mappedLineId = "12";
+                    break;
+                default:
+                    mappedLineId = lineId;
+                    break;
+            }
+
+            JSONArray simplified = new JSONArray();
+            String oriStationC = "";
+            for (String dir : directions.keySet()) {
+                JSONArray trains = directions.getJSONArray(dir);
+                if (trains == null) {
+                    continue;
+                }
+                for (int i = 0; i < trains.size(); i++) {
+                    JSONObject train = trains.getJSONObject(i);
+                    if (oriStationC.isEmpty()) {
+                        oriStationC = train.getString("oriStationC");
+                    }
+                    String trainNo = train.getString("trainNo");
+                    String directionValue = train.getString("trainNoStationC");
+
+                    if ("11".equals(lineId) && "0".equals(dir)) {
+                        if ("大塘".equals(stationName) || "上涌".equals(stationName)) {
+                            if (special.outerKeyTrainNos.contains(trainNo)) {
+                                directionValue = "龙潭";
+                            }
+                        } else if (!"龙潭".equals(stationName)) {
+                            if (special.outerTargetTrainNos.contains(trainNo)) {
+                                directionValue = "龙潭";
+                            }
+                        }
+                    } else if ("11".equals(lineId) && "1".equals(dir)) {
+                        if ("龙潭".equals(stationName) || "大塘".equals(stationName)) {
+                            if (special.innerAdjustedTrainNos.contains(trainNo)) {
+                                directionValue = "赤沙";
+                            }
+                        } else if (!"赤沙".equals(stationName)) {
+                            if (special.innerKeyTrainNos.contains(trainNo)) {
+                                directionValue = "赤沙";
+                            }
+                        }
+                    }
+
+                    JSONObject st = new JSONObject(true);
+                    st.put("finalDes", train.getString("directionStationC"));
+                    st.put("direction", directionValue);
+                    st.put("nextStation", train.getString("desStationC"));
+                    st.put("isExpress", trainNo != null && trainNo.toUpperCase().startsWith("K"));
+                    st.put("openDoorTime", train.getIntValue("time1"));
+                    st.put("closeDoorTime", train.getIntValue("time2"));
+                    st.put("toNextStationTime", train.getIntValue("time3"));
+                    simplified.add(st);
+                }
+            }
+            if (oriStationC.isEmpty()) {
+                oriStationC = stationName;
+            }
+            if (!simplified.isEmpty()) {
+                File out = new File(outDir, mappedLineId + "_" + oriStationC + ".json");
+                Files.write(out.toPath(), JSON.toJSONString(simplified,
+                                                      SerializerFeature.PrettyFormat, SerializerFeature.WriteMapNullValue)
+                                              .getBytes(StandardCharsets.UTF_8));
+            }
+        }
+    }
+
+    private static String getStationName(File f) {
+        String n = f.getName();
+        int d = n.lastIndexOf('.');
+        return d >= 0 ? n.substring(0, d) : n;
+    }
+
+    // ================= 阶段 3：AES-GCM 加密 =================
+
+    private static void encryptFile(Path src, Path dst) throws Exception {
+        Path tmp = Files.createTempFile(dst.getParent(), ".enc-", ".tmp");
+        boolean moved = false;
+        try {
+            InputStream in = new BufferedInputStream(Files.newInputStream(src));
+            OutputStream fileOut = new BufferedOutputStream(Files.newOutputStream(tmp));
+            OutputStream out = USE_BASE64 ? Base64.getEncoder().wrap(fileOut) : fileOut;
+            try {
+                SecureRandom rnd = new SecureRandom();
+                byte[] salt = new byte[SALT_LEN];
+                byte[] iv = new byte[IV_LEN];
+                rnd.nextBytes(salt);
+                rnd.nextBytes(iv);
+
+                SecretKey key = deriveKey(AES_PASSWORD, salt);
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, iv));
+
+                out.write(salt);
+                out.write(iv);
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    byte[] chunk = cipher.update(buf, 0, n);
+                    if (chunk != null) {
+                        out.write(chunk);
+                    }
+                }
+                byte[] last = cipher.doFinal();
+                if (last != null) {
+                    out.write(last);
+                }
+            } finally {
+                out.close();
+                fileOut.close();
+                in.close();
+            }
+
+            Files.move(tmp, dst, StandardCopyOption.REPLACE_EXISTING);
+            moved = true;
+        } finally {
+            if (!moved) {
+                Files.deleteIfExists(tmp);
+            }
+        }
+    }
+
+    private static SecretKey deriveKey(String password, byte[] salt) throws Exception {
+        PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, ITERATIONS, KEY_BITS);
+        try {
+            SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+            byte[] keyBytes = factory.generateSecret(spec).getEncoded();
+            return new SecretKeySpec(keyBytes, "AES");
+        } finally {
+            spec.clearPassword();
+        }
+    }
+
+    // ================= 工具 =================
+
+    private static String sendGetRequest(String urlStr) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+        conn.setRequestMethod("GET");
+        conn.setConnectTimeout(8000);
+        conn.setReadTimeout(8000);
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0 MicroMessenger/8.0.0");
+        try {
+            BufferedReader r = new BufferedReader(
+                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+            try {
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = r.readLine()) != null) {
+                    sb.append(line);
+                }
+                return sb.toString();
+            } finally {
+                r.close();
+            }
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    private static String requireEnv(String name) {
+        String v = System.getenv(name);
+        if (v == null || v.trim().isEmpty()) {
+            throw new IllegalStateException("缺少环境变量 " + name + "，请在 GitHub Secrets 中配置并注入");
+        }
+        return v;
+    }
+}
