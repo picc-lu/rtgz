@@ -12,35 +12,17 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
-import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
+import java.io.*;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileVisitResult;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.StandardCopyOption;
+import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Base64;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
 import java.time.ZoneId;
+import java.util.*;
 
 public class GzmtrDailyPipeline {
 
@@ -50,14 +32,12 @@ public class GzmtrDailyPipeline {
     private static final String AES_PASSWORD = requireEnv("GZMTR_AES_PASSWORD");
     private static final String STATION_LIST_URL = requireEnv("GZMTR_STATION_LIST_URL");
     private static final String ARRIVAL_TIME_BASE_URL = requireEnv("GZMTR_ARRIVAL_TIME_BASE_URL");
-    private static final byte[] ARRIVAL_IV =
-            requireEnv("GZMTR_ARRIVAL_IV").getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] ARRIVAL_IV = requireEnv("GZMTR_ARRIVAL_IV").getBytes(StandardCharsets.US_ASCII);
 
     // IV 长度校验：AES 块大小固定 16 字节，长度不对直接启动失败
     static {
         if (ARRIVAL_IV.length != 16) {
-            throw new IllegalStateException(
-                    "GZMTR_ARRIVAL_IV 必须为 16 字节（ASCII 字符），当前为 " + ARRIVAL_IV.length + " 字节");
+            throw new IllegalStateException("GZMTR_ARRIVAL_IV 必须为 16 字节（ASCII 字符），当前为 " + ARRIVAL_IV.length + " 字节");
         }
     }
 
@@ -302,8 +282,7 @@ public class GzmtrDailyPipeline {
         for (File file : files) {
             String stationName = getStationName(file);
             try {
-                JSONObject root = JSON.parseObject(
-                        new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+                JSONObject root = JSON.parseObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
                 if ("大塘".equals(stationName)) {
                     collectTrainNos(root, "11", "0", datangOuter);
                 } else if ("龙潭".equals(stationName)) {
@@ -380,8 +359,7 @@ public class GzmtrDailyPipeline {
     }
 
     private static void processFile(File file, File outDir, SpecialTrainNoData special) throws Exception {
-        JSONObject root = JSON.parseObject(
-                new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+        JSONObject root = JSON.parseObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
         String stationName = getStationName(file);
 
         for (String lineId : root.keySet()) {
@@ -457,13 +435,13 @@ public class GzmtrDailyPipeline {
                     }
 
                     JSONObject st = new JSONObject(true);
-                    st.put("finalDes", train.getString("directionStationC"));
-                    st.put("direction", directionValue);
-                    st.put("nextStation", train.getString("desStationC"));
-                    st.put("isExpress", trainNo != null && trainNo.toUpperCase().startsWith("K"));
-                    st.put("openDoorTime", train.getIntValue("time1"));
-                    st.put("closeDoorTime", train.getIntValue("time2"));
-                    st.put("toNextStationTime", train.getIntValue("time3"));
+                    st.put("a", train.getString("directionStationC"));
+                    st.put("b", directionValue);
+                    st.put("c", train.getString("desStationC"));
+                    st.put("d", trainNo != null && trainNo.toUpperCase().startsWith("K"));
+                    st.put("e", train.getIntValue("time1"));
+                    st.put("f", train.getIntValue("time2"));
+                    st.put("g", train.getIntValue("time3"));
                     simplified.add(st);
                 }
             }
@@ -472,8 +450,7 @@ public class GzmtrDailyPipeline {
             }
             if (!simplified.isEmpty()) {
                 File out = new File(outDir, mappedLineId + "_" + oriStationC + ".json");
-                Files.write(out.toPath(), JSON.toJSONString(simplified,
-                                                      SerializerFeature.PrettyFormat, SerializerFeature.WriteMapNullValue)
+                Files.write(out.toPath(), JSON.toJSONString(simplified, SerializerFeature.PrettyFormat, SerializerFeature.WriteMapNullValue)
                                               .getBytes(StandardCharsets.UTF_8));
             }
         }
@@ -554,8 +531,7 @@ public class GzmtrDailyPipeline {
         conn.setReadTimeout(8000);
         conn.setRequestProperty("User-Agent", "Mozilla/5.0 MicroMessenger/8.0.0");
         try {
-            BufferedReader r = new BufferedReader(
-                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+            BufferedReader r = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
             try {
                 StringBuilder sb = new StringBuilder();
                 String line;
