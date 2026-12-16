@@ -329,6 +329,25 @@ body {
     margin-left: 0;
     letter-spacing: 0;
 }
+/* 车次号（浅灰、小字） */
+.train-no {
+    color: #b3b3b3;
+    font-size: 0.5em;
+    font-weight: normal;
+    letter-spacing: 0;
+    line-height: 1;
+    white-space: nowrap;
+}
+/* 主面板车次号：贴左，与时间行底部对齐 */
+.main-train-no {
+    position: absolute;
+    left: 14px;
+    bottom: 16px;
+    font-size: 26px;
+}
+.sub-train-no {
+    font-size: 17px;
+}
 /* 3. 次区域：下一趟 / 第三趟 */
 .sub-panel {
     padding: 12px 24px;
@@ -378,8 +397,10 @@ body {
 }
 .sub-right {
     display: flex;
+    flex-direction: column;
     justify-content: flex-end;
     align-items: flex-end;
+    gap: 4px;
     padding-bottom: 4px;
 }
 .sub-next {
@@ -505,6 +526,8 @@ body {
     .top-next-name { font-size: 30px; }
     .main-dest { font-size: 60px; }
     .main-value { font-size: 46px; }
+    .main-train-no { font-size: 22px; }
+    .sub-train-no { font-size: 15px; }
     .sub-dest { font-size: 28px; }
     .sub-value { font-size: 28px; }
     .sub-next { font-size: 18px; }
@@ -534,6 +557,7 @@ body {
     .top-next-name { font-size: 26px; }
     .main-dest { font-size: 60px; }
     .main-value { font-size: 42px; }
+    .main-train-no { font-size: 20px; left: 10px; bottom: 12px; }
     .sub-dest { font-size: 26px; }
     .sub-value { font-size: 26px; }
     /* 圆盘缩小 */

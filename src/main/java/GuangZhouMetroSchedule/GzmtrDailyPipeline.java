@@ -442,6 +442,7 @@ public class GzmtrDailyPipeline {
                     st.put("e", train.getIntValue("time1"));
                     st.put("f", train.getIntValue("time2"));
                     st.put("g", train.getIntValue("time3"));
+                    st.put("h", trainNo);
                     simplified.add(st);
                 }
             }
