@@ -8,11 +8,19 @@ on:
 permissions:
   contents: write
 
+# 1. 防止并发运行冲突（同一时间只跑一个任务）
+concurrency:
+  group: gzmtr-daily-pipeline
+  cancel-in-progress: false
+
 jobs:
   run:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 2. 拉取完整历史，避免浅克隆下 rebase 报错
+          fetch-depth: 0
 
       - name: Set up JDK 8
         uses: actions/setup-java@v4
@@ -37,6 +45,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data/enc/latest/ latest_date 
+          git add data/enc/latest/ latest_date
           git diff --cached --quiet || git commit -m "chore: update encrypted metro data"
-          git push
+          # 3. 推送前先同步远程；冲突时以本次新生成的数据为准
+          git pull --rebase -X theirs origin main
+          git push origin main
