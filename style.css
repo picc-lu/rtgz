@@ -445,6 +445,45 @@ body {
     white-space: nowrap;
     letter-spacing: 1px;
 }
+/* ============ 18号线避让提示 ============ */
+.main-dest .avoid-badge {
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    margin-left: 10px;
+    background: #ff8c00;
+    color: #000;
+    font-size: 20px;
+    font-weight: normal;
+    padding: 3px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+    letter-spacing: 1px;
+}
+.sub-dest .avoid-badge {
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    margin-left: 8px;
+    background: #ff8c00;
+    color: #000;
+    font-size: 15px;
+    font-weight: normal;
+    padding: 2px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+    letter-spacing: 1px;
+}
+.express-badge + .avoid-badge,
+.avoid-badge.with-express {
+    margin-left: 84px;
+}
+.sub-dest .express-badge + .avoid-badge,
+.sub-dest .avoid-badge.with-express {
+    margin-left: 58px;
+}
 /* ============ 状态颜色与动画 ============ */
 .state-approaching { color: var(--amber); }
 .state-arrived { color: var(--red); }
