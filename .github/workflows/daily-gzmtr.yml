@@ -50,7 +50,7 @@ jobs:
           rm -rf _site && mkdir -p _site
 
           # 1) 站点根静态文件
-          for f in index.html script.js style.css favicon.ico; do
+          for f in index.html script_zip.js style.css favicon.ico; do
             if [ -f "$f" ]; then cp "$f" _site/; fi
           done
 
