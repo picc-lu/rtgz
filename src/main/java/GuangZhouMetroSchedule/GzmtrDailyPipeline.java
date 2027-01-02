@@ -271,23 +271,43 @@ public class GzmtrDailyPipeline {
         Set<String> outerTargetTrainNos = new HashSet<String>();
         Set<String> innerKeyTrainNos = new HashSet<String>();
         Set<String> innerAdjustedTrainNos = new HashSet<String>();
-        // 18号线 沙溪/龙潭 避让快车：trainNo -> 避让车站名（"沙溪" 或 "龙潭"）
-        Map<String, String> line18AvoidStation = new HashMap<String, String>();
-        // 18号线 沙溪/龙潭 避让快车：trainNo -> time2 - time1 的差值（秒）
-        Map<String, Integer> line18AvoidDiff = new HashMap<String, Integer>();
+        // 避让快车检测：key 为 "线路id|trainNo"，值为避让车站名 / time2-time1 差值（秒）
+        // 覆盖 18号线 沙溪/龙潭、14号线 钟落潭、21号线 金坑/山田
+        Map<String, String> avoidStation = new HashMap<String, String>();
+        Map<String, Integer> avoidDiff = new HashMap<String, Integer>();
     }
 
-    // 18号线站序（index 沿用 stations.json 中的先后次序）
-    private static final Map<String, Integer> LINE18_ORDER = new LinkedHashMap<String, Integer>();
+    // 参与避让检测的线路：线路id -> 检测车站集合
+    private static final Map<String, Set<String>> AVOID_STATIONS = new HashMap<String, Set<String>>();
+    // 线路站序（index 沿用 stations.json 中的先后次序）：线路id -> (站名 -> index)
+    private static final Map<String, Map<String, Integer>> LINE_ORDERS = new HashMap<String, Map<String, Integer>>();
+
+    private static Map<String, Integer> buildOrder(String... nameIndexPairs) {
+        Map<String, Integer> m = new LinkedHashMap<String, Integer>();
+        for (int i = 0; i < nameIndexPairs.length; i += 2) {
+            m.put(nameIndexPairs[i], Integer.parseInt(nameIndexPairs[i + 1]));
+        }
+        return m;
+    }
+
     static {
-        LINE18_ORDER.put("冼村", 10);
-        LINE18_ORDER.put("磨碟沙", 20);
-        LINE18_ORDER.put("龙潭", 30);
-        LINE18_ORDER.put("沙溪", 40);
-        LINE18_ORDER.put("南村万博", 50);
-        LINE18_ORDER.put("番禺广场", 60);
-        LINE18_ORDER.put("横沥", 70);
-        LINE18_ORDER.put("万顷沙", 80);
+        AVOID_STATIONS.put("18", new HashSet<String>(Arrays.asList("沙溪", "龙潭")));
+        AVOID_STATIONS.put("14", new HashSet<String>(Arrays.asList("钟落潭")));
+        AVOID_STATIONS.put("21", new HashSet<String>(Arrays.asList("金坑", "山田")));
+
+        LINE_ORDERS.put("18", buildOrder(
+            "冼村", "10", "磨碟沙", "20", "龙潭", "30", "沙溪", "40",
+            "南村万博", "50", "番禺广场", "60", "横沥", "70", "万顷沙", "80"));
+        LINE_ORDERS.put("14", buildOrder(
+            "东风", "10", "从化客运站", "20", "赤草", "30", "神岗", "40",
+            "太平", "50", "新和", "60", "马沥", "70", "钟落潭", "80",
+            "竹料", "90", "太和", "100", "夏良", "110", "白云东平", "120", "嘉禾望岗", "130"));
+        LINE_ORDERS.put("21", buildOrder(
+            "天河公园", "20", "棠东", "30", "黄村", "40", "大观南路", "50",
+            "天河智慧城", "60", "神舟路", "70", "科学城", "80", "苏元", "90",
+            "水西", "100", "长平", "110", "金坑", "120", "镇龙西", "130",
+            "镇龙", "140", "中新", "150", "坑贝", "160", "凤岗", "170",
+            "朱村", "180", "山田", "190", "钟岗", "200", "增城广场", "210"));
     }
 
     private static SpecialTrainNoData collectSpecialTrainNos(File[] files) {
@@ -295,8 +315,8 @@ public class GzmtrDailyPipeline {
         Set<String> longtanOuter = new HashSet<String>();
         Set<String> pazhouInner = new HashSet<String>();
         Set<String> chishaInner = new HashSet<String>();
-        Map<String, String> line18Station = new HashMap<String, String>();
-        Map<String, Integer> line18Diff = new HashMap<String, Integer>();
+        Map<String, String> avoidStationMap = new HashMap<String, String>();
+        Map<String, Integer> avoidDiffMap = new HashMap<String, Integer>();
 
         for (File file : files) {
             String stationName = getStationName(file);
@@ -311,8 +331,10 @@ public class GzmtrDailyPipeline {
                 } else if ("赤沙".equals(stationName)) {
                     collectTrainNos(root, "11", "1", chishaInner);
                 }
-                if ("沙溪".equals(stationName) || "龙潭".equals(stationName)) {
-                    collectLine18Avoid(root, stationName, line18Station, line18Diff);
+                for (Map.Entry<String, Set<String>> entry : AVOID_STATIONS.entrySet()) {
+                    if (entry.getValue().contains(stationName)) {
+                        collectAvoid(root, entry.getKey(), stationName, avoidStationMap, avoidDiffMap);
+                    }
                 }
             } catch (Exception e) {
                 System.err.println("⚠️ 预处理 " + file.getName() + " 失败: " + e.getMessage());
@@ -320,8 +342,8 @@ public class GzmtrDailyPipeline {
         }
 
         SpecialTrainNoData data = new SpecialTrainNoData();
-        data.line18AvoidStation = line18Station;
-        data.line18AvoidDiff = line18Diff;
+        data.avoidStation = avoidStationMap;
+        data.avoidDiff = avoidDiffMap;
         for (String t : datangOuter) {
             if (!longtanOuter.contains(t)) {
                 data.outerKeyTrainNos.add(t);
@@ -367,11 +389,11 @@ public class GzmtrDailyPipeline {
         }
     }
 
-    // 18号线：在沙溪/龙潭站文件中检测 time2-time1 >= 100 的避让列车，记录 trainNo -> 避让站与差值
-    private static void collectLine18Avoid(JSONObject root, String stationName,
-                                           Map<String, String> stationMap,
-                                           Map<String, Integer> diffMap) {
-        JSONObject lineObj = root.getJSONObject("18");
+    // 在检测站文件中扫描指定线路，time2-time1 >= 100 的列车记录 "线路id|trainNo" -> 避让站与差值
+    private static void collectAvoid(JSONObject root, String lineId, String stationName,
+                                     Map<String, String> stationMap,
+                                     Map<String, Integer> diffMap) {
+        JSONObject lineObj = root.getJSONObject(lineId);
         if (lineObj == null) {
             return;
         }
@@ -393,8 +415,9 @@ public class GzmtrDailyPipeline {
                 int time2 = train.getIntValue("time2");
                 int diff = Math.abs(time2 - time1);
                 if (diff >= 100) {
-                    stationMap.put(trainNo, stationName);
-                    diffMap.put(trainNo, diff);
+                    String key = lineId + "|" + trainNo;
+                    stationMap.put(key, stationName);
+                    diffMap.put(key, diff);
                 }
             }
         }
@@ -501,13 +524,13 @@ public class GzmtrDailyPipeline {
                     st.put("f", train.getIntValue("time2"));
                     st.put("g", train.getIntValue("time3"));
                     st.put("h", trainNo);
-                    if ("18".equals(lineId)) {
-                        if (trainNo != null
-                            && special.line18AvoidStation.containsKey(trainNo)
-                            && isBeforeOrAtAvoidStation(stationName, desStationC,
-                                                        special.line18AvoidStation.get(trainNo))) {
-                            st.put("i", special.line18AvoidStation.get(trainNo));
-                            st.put("j", special.line18AvoidDiff.get(trainNo));
+                    if (AVOID_STATIONS.containsKey(lineId)) {
+                        String avoidKey = lineId + "|" + trainNo;
+                        String avoidStation = trainNo != null ? special.avoidStation.get(avoidKey) : null;
+                        if (avoidStation != null
+                            && isBeforeOrAtAvoidStation(lineId, stationName, desStationC, avoidStation)) {
+                            st.put("i", avoidStation);
+                            st.put("j", special.avoidDiff.get(avoidKey));
                         } else {
                             st.put("i", null);
                             st.put("j", null);
@@ -534,16 +557,20 @@ public class GzmtrDailyPipeline {
     }
 
     // 判断当前站点 stationName 处的列车（开往终点方向 destStationC）是否尚未到达或正处于避让站 avoidStation
-    private static boolean isBeforeOrAtAvoidStation(String stationName, String destStationC, String avoidStation) {
+    private static boolean isBeforeOrAtAvoidStation(String lineId, String stationName, String destStationC, String avoidStation) {
         if (stationName == null || avoidStation == null) {
             return false;
         }
         if (stationName.equals(avoidStation)) {
             return true; // 等于避让站
         }
-        Integer cur = LINE18_ORDER.get(stationName);
-        Integer dest = LINE18_ORDER.get(destStationC);
-        Integer avoid = LINE18_ORDER.get(avoidStation);
+        Map<String, Integer> order = LINE_ORDERS.get(lineId);
+        if (order == null) {
+            return false;
+        }
+        Integer cur = order.get(stationName);
+        Integer dest = order.get(destStationC);
+        Integer avoid = order.get(avoidStation);
         if (cur == null || dest == null || avoid == null) {
             return false;
         }
