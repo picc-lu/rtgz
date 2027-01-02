@@ -86,7 +86,7 @@ public class GzmtrDailyPipeline {
                 System.err.println("⚠️ 站点 " + stationNo + " 抓取失败，跳过: " + e.getMessage());
             }
             // 轻微延迟，避免给 API 造成过大压力
-            Thread.sleep(100);
+            Thread.sleep(300);
         }
 
         // ---------- 阶段 2：简化数据 ----------

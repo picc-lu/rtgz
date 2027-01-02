@@ -457,35 +457,33 @@ body {
     color: #000;
     font-size: 16px;
     font-weight: normal;
-    padding: 8px 10px;
+    padding: 6px 10px;
     border-radius: 6px;
     white-space: normal;
     line-height: 1.5;
     letter-spacing: 1px;
     text-align: left;
 }
-.sub-dest .avoid-badge {
-    position: absolute;
-    left: 100%;
-    top: 50%;
-    transform: translateY(-50%);
-    margin-left: 8px;
+/* 黑体无真粗体，站名改用微软雅黑加粗渲染 */
+.avoid-badge b {
+    font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", sans-serif;
+    font-weight: bold;
+}
+.sub-right .avoid-badge {
     background: #ff8c00;
     color: #000;
     font-size: 15px;
     font-weight: normal;
-    padding: 2px 6px;
+    padding: 3px 8px;
     border-radius: 4px;
-    white-space: nowrap;
+    white-space: normal;
+    line-height: 1.4;
     letter-spacing: 1px;
+    text-align: left;
 }
 .express-badge + .avoid-badge,
 .avoid-badge.with-express {
     margin-left: 84px;
-}
-.sub-dest .express-badge + .avoid-badge,
-.sub-dest .avoid-badge.with-express {
-    margin-left: 58px;
 }
 /* ============ 状态颜色与动画 ============ */
 .state-approaching { color: var(--amber); }
