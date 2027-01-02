@@ -46,22 +46,48 @@ jobs:
 
       - name: Assemble site
         run: |
-          set -e
+          set -euo pipefail
           rm -rf _site && mkdir -p _site
 
+          # 1) 站点根静态文件
           for f in index.html script.js style.css favicon.ico; do
-            [ -f "$f" ] && cp "$f" _site/
+            if [ -f "$f" ]; then cp "$f" _site/; fi
           done
 
+          # 2) data 下的静态资源（按需增补）
           mkdir -p _site/data
-          [ -f data/stations.json ] && cp data/stations.json _site/data/
+          for f in data/stations.json data/GZCoords.js; do
+            if [ -f "$f" ]; then
+              cp "$f" _site/data/
+            else
+              echo "::warning::缺少 $f"
+            fi
+          done
 
-          mkdir -p _site/data/enc
-          cp -r data/enc/. _site/data/enc/
+          # 3) 加密产物：latest + 历史星期目录 1..7
+          if [ -d data/enc ]; then
+            mkdir -p _site/data/enc
+            cp -r data/enc/. _site/data/enc/
+          fi
 
-          [ -f latest_date ] && cp latest_date _site/
+          # 4) latest_date
+          if [ -f latest_date ]; then
+            cp latest_date _site/
+          else
+            echo "::warning::latest_date 不存在"
+          fi
 
+          # 5) 阻止 Pages 走 Jekyll 处理（保险）
+          touch _site/.nojekyll
+
+          echo "===== _site 根 ====="
           ls -la _site
+          echo "===== _site/data ====="
+          ls -la _site/data
+          echo "===== latest_date 内容 ====="
+          cat _site/latest_date 2>/dev/null || echo "MISSING"
+          echo "===== enc/latest 文件数 ====="
+          find _site/data/enc/latest -type f 2>/dev/null | wc -l
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
